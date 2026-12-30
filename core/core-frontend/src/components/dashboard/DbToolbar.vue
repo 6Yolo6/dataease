@@ -762,6 +762,7 @@ const userGroupShow = ref(false)
             {{ t('data_set.save') }}
           </el-button>
           <el-dropdown
+            v-if="!userStore.limited || userStore.boardActions.includes('PUBLISH')"
             :disabled="dvInfo.status === 0"
             popper-class="menu-outer-dv_popper"
             trigger="hover"

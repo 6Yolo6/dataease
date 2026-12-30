@@ -455,9 +455,13 @@ const onPointClick = param => {
 }
 
 const chartClick = param => {
-  // 下钻字段第一个没有在维度中不允许下钻
-  const xIds = view.value.xAxis.map(ele => ele.id)
-  if (xIds.indexOf(props.view.drillFields[0].id) == -1) {
+  const first = props.view.drillFields[0].id
+  const stackDrill = view.value.type === 'chart-mix-stack' && view.value.extStack?.[0]?.id === first
+  // 折线表示当前路径的合计，只有包含当前堆叠项的柱段才能继续下钻。
+  if (stackDrill) {
+    const current = props.view.drillFields[state.drillClickDimensionList.length]
+    if (!param.data.dimensionList.some(item => item.id === current?.id)) return
+  } else if (!view.value.xAxis.some(field => field.id === first)) {
     ElMessage.error(t('chart.drill_field_error'))
     return
   }

@@ -130,7 +130,7 @@ onMounted(() => {
   initShowSystem()
   initShowToolbox()
   initShowMsg()
-  initAiBase()
+  if (!userStore.limited) initAiBase()
   /* initSqlbot() */
 
   msgCountApi().then(res => {
@@ -160,7 +160,12 @@ onMounted(() => {
           <Icon name="copilot"><logo_sqlbot @click="handleSqlbotClick" class="svg-icon" /></Icon>
         </el-icon>
       </el-tooltip>
-      <el-tooltip effect="dark" :content="t('data_export.export_center')" placement="bottom">
+      <el-tooltip
+        v-if="!userStore.limited || userStore.boardActions.includes('EXPORT')"
+        effect="dark"
+        :content="t('data_export.export_center')"
+        placement="bottom"
+      >
         <el-icon
           class="preview-download_icon"
           :class="navigateBg === 'light' && 'is-light-setting'"

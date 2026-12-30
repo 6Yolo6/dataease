@@ -8,10 +8,14 @@ import { useLocaleStoreWithOut } from './locale'
 import { useLocale } from '@/hooks/web/useLocale'
 import { getBrowserLanguages, resolveLocale } from '@/utils/locale'
 import { requireSwitchLanguage } from '@/utils/languageSwitch'
+import type { Action, Role } from '@/api/ce'
 const { wsCache } = useCache()
 const { changeLocale } = useLocale()
 
 interface UserState {
+  role: Role | null
+  boardId: string
+  boardActions: Action[]
   token: string
   uid: string
   name: string
@@ -29,6 +33,9 @@ interface UserState {
 export const userStore = defineStore('user', {
   state: (): UserState => {
     return {
+      role: null,
+      boardId: '',
+      boardActions: [],
       token: null,
       uid: null,
       name: null,
@@ -44,6 +51,9 @@ export const userStore = defineStore('user', {
     }
   },
   getters: {
+    limited(): boolean {
+      return this.role === 'DEVELOPER' || this.role === 'VIEWER'
+    },
     getToken(): string {
       return this.token
     },
@@ -74,6 +84,7 @@ export const userStore = defineStore('user', {
       const user = await import('@/api/user')
       const res = await user.userInfo()
       const data = res.data
+      this.role = data.role ?? null
       const locale = useLocaleStoreWithOut()
       const localeMap = await locale.getLocaleMap
       data.language = resolveLocale(

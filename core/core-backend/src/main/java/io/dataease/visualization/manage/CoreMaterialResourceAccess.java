@@ -31,6 +31,8 @@ public class CoreMaterialResourceAccess implements MaterialResourceAccess {
     @Resource private VisualizationTemplateRepository templates;
     @Resource private PerBusiResourceRepository registeredResources;
     private final ObjectProvider<InteractiveAuthApi> authProvider;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.dataease.resource.CommunityAccess community;
 
     public CoreMaterialResourceAccess(ObjectProvider<InteractiveAuthApi> authProvider) {
         this.authProvider = authProvider;
@@ -56,7 +58,9 @@ public class CoreMaterialResourceAccess implements MaterialResourceAccess {
             boolean screen = "dataV".equals(context.getResourceType());
             BusiResourceEnum type = screen ? BusiResourceEnum.SCREEN : BusiResourceEnum.PANEL;
             Long parentId = context.getParentId();
-            if (parentId == null || parentId == 0L) {
+            if (community != null) {
+                community.checkCreate(parentId, type);
+            } else if (parentId == null || parentId == 0L) {
                 long menuId = (screen ? AuthResourceEnum.SCREEN : AuthResourceEnum.PANEL).getMenuId();
                 InteractiveAuthApi auth = requireAuth();
                 if (!auth.menuIds().contains(menuId) || !hasWritableDestination(auth, type)) throw denied();
@@ -79,7 +83,12 @@ public class CoreMaterialResourceAccess implements MaterialResourceAccess {
         } else {
             if (V3UserUtil.getUid() == null) throw denied();
             if (!LicenseUtil.licenseValid()) {
-                requireCommunityResource(resource, edit);
+                if (community != null && !Objects.equals(resource.getPid(), -1L)) {
+                    community.requirePage(resource.getId(), edit || draft
+                            ? io.dataease.resource.CommunityAccess.Action.EDIT : io.dataease.resource.CommunityAccess.Action.VIEW);
+                } else {
+                    requireCommunityResource(resource, edit);
+                }
             } else if (!(edit && Objects.equals(resource.getPid(), -1L)
                     && Objects.equals(resource.getCreateBy(), V3UserUtil.getUid().toString()))) {
                 var permission = new BusiPerCheckDTO(resource.getId(),
@@ -126,6 +135,8 @@ public class CoreMaterialResourceAccess implements MaterialResourceAccess {
         if (V3UserUtil.getLink() != null) {
             io.dataease.utils.CommonBeanFactory.getBean(io.dataease.share.manage.ShareVisitorPermissionManage.class)
                     .require(io.dataease.share.manage.ShareVisitorPermissionManage.EXPORT_IMAGE);
+        } else if (community != null) {
+            community.requirePage(context.getResourceId(), io.dataease.resource.CommunityAccess.Action.EXPORT);
         } else {
             DataVisualizationInfo resource = resources.findById(context.getResourceId()).orElseThrow(this::denied);
             requireAuth().checkAuth(new BusiPerCheckDTO(resource.getId(),

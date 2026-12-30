@@ -4,6 +4,8 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import io.dataease.auth.config.SubstituleLoginConfig;
+import io.dataease.permission.template.LoginTokenVerifier;
+import io.dataease.utils.CommonBeanFactory;
 import io.dataease.utils.LocalModelUtils;
 import io.dataease.utils.Md5Utils;
 import io.dataease.websocket.WebSocketAuthService;
@@ -24,6 +26,8 @@ public class CommunityWebSocketAuthService implements WebSocketAuthService {
             return null;
         }
         try {
+            LoginTokenVerifier verifier = CommonBeanFactory.getBean(LoginTokenVerifier.class);
+            if (verifier != null) return verifier.validate(token, null);
             Algorithm algorithm = Algorithm.HMAC256(Md5Utils.md5(SubstituleLoginConfig.getPwd()));
             DecodedJWT jwt = JWT.require(algorithm).withClaim("uid", 1L).build().verify(token);
             Long userId = jwt.getClaim("uid").asLong();

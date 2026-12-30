@@ -8,8 +8,61 @@ import java.math.BigDecimal;
 import java.util.*;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 public class MixHandlerTest {
+    @Test
+    public void drillStackKeepsYearAndAggregatesRightAxisByYear() {
+        var handler = new StackMixHandler();
+        var years = fields(List.of("year"));
+        var path = fields(List.of("category", "branch", "sub_branch"));
+        var view = new ChartViewDTO();
+        view.setXAxis(years);
+        view.setExtStack(fields(List.of("category")));
+        view.setDrillFields(path);
+        view.setYAxis(fields(List.of("score")));
+        view.setYAxisExt(fields(List.of("yoy")));
+        view.setExtBubble(new ArrayList<>());
+        view.setExtLabel(new ArrayList<>());
+        view.setExtTooltip(new ArrayList<>());
+        for (int depth = 1; depth <= 2; depth++) {
+            var format = handler.formatAxis(view);
+            var axes = format.getAxisMap();
+            var drillAxis = new ArrayList<>(path.subList(1, depth + 1));
+            drillAxis.forEach(field -> field.setSource(FieldSource.DRILL));
+            format.getContext().put("drillAxis", drillAxis);
+            axes.get(ChartAxis.xAxis).addAll(drillAxis);
+            var filters = new ArrayList<ChartExtFilterDTO>();
+            for (int i = 0; i < depth; i++) {
+                var parent = new ChartExtFilterDTO();
+                parent.setFilterType(1);
+                parent.setFieldId(path.get(i).getId().toString());
+                filters.add(parent);
+            }
+            CustomFilterResult result = handler.customFilter(view, filters, format);
+            assertEquals(depth, result.getFilterList().size());
+            assertEquals(List.of(years.getFirst().getId(), path.get(depth).getId()),
+                    axes.get(ChartAxis.xAxis).stream().map(ChartViewFieldDTO::getId).toList());
+            assertEquals(List.of(), format.getContext().get("drillAxis"));
+            var left = handler.buildNormalResult(view, format, result,
+                    Collections.singletonList(new String[]{"2024", "技术改造", "123.45"}));
+            var bar = (AxisChartDataAntVDTO) ((List<Series>) left.get("data")).getFirst().getData().getFirst();
+            assertEquals("2024", bar.getName());
+            assertEquals("技术改造", bar.getCategory());
+            assertEquals(new BigDecimal("123.45"), bar.getValue());
+            axes.remove(ChartAxis.extStack);
+            axes.put(ChartAxis.xAxis, years);
+            axes.put(ChartAxis.yAxis, view.getYAxisExt());
+            format.getContext().put("isRight", "isRight");
+            var right = handler.buildNormalResult(view, format, result,
+                    Collections.singletonList(new String[]{"2024", null}));
+            var line = (AxisChartDataAntVDTO) ((List<Series>) right.get("data")).getFirst().getData().getFirst();
+            assertEquals("2024", line.getName());
+            assertEquals("yoy", line.getCategory());
+            assertNull(line.getValue());
+        }
+    }
+
     @Test
     public void rightLegendRemainsSubcategoryAfterDrilling() {
         verify(List.of("month"), List.of("region"), List.of("day"),

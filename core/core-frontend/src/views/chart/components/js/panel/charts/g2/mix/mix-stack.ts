@@ -551,6 +551,7 @@ export class StackLineMix extends G2ChartView {
     ]
     const quotaIdOf = item => item?.quotaList?.[0]?.id
     const { yAxis } = chart
+    const stackDrill = chart.extStack?.length && chart.extStack[0].id === chart.drillFields?.[0]?.id
     const seriesTooltip = createMixSeriesTooltip(
       chart,
       chartObj,
@@ -581,13 +582,18 @@ export class StackLineMix extends G2ChartView {
             if (tooltip.seriesTooltipFormatter?.length) {
               items = items.filter(item => formatterMap[quotaIdOf(item)]?.show !== false)
             }
-            items = filterValidMixTooltipItems(items).filter(seriesTooltip.visible)
+            const visible = items.filter(seriesTooltip.visible)
+            items = filterValidMixTooltipItems(visible)
             updateMixTooltipCrosshair(chartObj, view, items)
+            if (stackDrill) {
+              // 保留服务端实际返回的空对照值，折线仍按空值策略断开。
+              items.push(...visible.filter(item => !item.left && item.value === null))
+            }
             const result = []
             items.forEach(item => {
               const formatterCfg =
                 formatterMap[quotaIdOf(item)]?.formatterCfg ?? yAxis[0].formatterCfg
-              const value = valueFormatter(item.value, formatterCfg)
+              const value = item.value === null ? '—' : valueFormatter(item.value, formatterCfg)
               const name = item.category
               const seriesKey = seriesTooltip.keyOf(item)
               const color = seriesTooltip.color(item)

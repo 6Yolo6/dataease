@@ -33,6 +33,9 @@ import java.util.*;
 @RestController
 @RequestMapping("datasetTree")
 public class DatasetTreeServer implements DatasetTreeApi {
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private io.dataease.resource.CommunityAccess community;
+
     @Resource
     private DatasetGroupManage datasetGroupManage;
     @Resource
@@ -98,7 +101,9 @@ public class DatasetTreeServer implements DatasetTreeApi {
 
 
     public List<BusiNodeVO> tree(BusiNodeRequest request) {
-        return datasetGroupManage.tree(request);
+        var nodes = datasetGroupManage.tree(request);
+        return community == null || io.dataease.permission.util.V3UserUtil.getLink() != null
+                ? nodes : community.filterTree(nodes, true);
     }
 
     @Override

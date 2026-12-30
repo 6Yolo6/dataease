@@ -62,6 +62,8 @@ import java.util.stream.Collectors;
 @Component
 @Transactional
 public class CoreVisualizationManage {
+    @Autowired(required = false)
+    private io.dataease.resource.CommunityAccess community;
     @Resource
     private JPAQueryFactory queryFactory;
     @PersistenceContext
@@ -210,6 +212,7 @@ public class CoreVisualizationManage {
         // 删除图表信息
         coreChartViewRepository.deleteBySceneIds(delIds);
         snapshotCoreChartViewRepository.deleteBySceneIds(delIds);
+        if (community != null) community.deleted(delIds);
 
         if (!rootOrgNode) {
             coreOptRecentManage.saveOpt(id, OptConstants.OPT_RESOURCE_TYPE.VISUALIZATION, OptConstants.OPT_TYPE.DELETE);

@@ -8,6 +8,7 @@ import type { BusiTreeRequest, BusiTreeNode } from '@/models/tree/TreeNode'
 import { pathValid } from '@/store/modules/permission'
 import { useCache } from '@/hooks/web/useCache'
 import { useAppStoreWithOut } from '@/store/modules/app'
+import { useUserStoreWithOut } from '@/store/modules/user'
 const appStore = useAppStoreWithOut()
 const { wsCache } = useCache()
 export interface InnerInteractive {
@@ -93,7 +94,7 @@ export const interactiveStore = defineStore('interactive', {
     },
     async initInteractive(refresh?: boolean, isCurrent: () => boolean = () => true) {
       if (!isCurrent()) return
-      if (refresh) {
+      if (refresh && !useUserStoreWithOut().limited) {
         await this.loadBusiInteractive(isCurrent)
         return
       }
@@ -137,13 +138,13 @@ export const interactiveStoreWithOut = () => interactiveStore(store)
 
 const convertInteractive = (list): InnerInteractive => {
   const result: InnerInteractive = {
-    rootManage: list[0]['weight'] >= 7,
+    rootManage: list?.[0]?.weight >= 7,
     anyManage: false,
     treeNodes: (list as unknown as BusiTreeNode[]) || [],
     leafNodeCount: 0,
     menuAuth: true
   }
-  const stack = [...list]
+  const stack = [...(list || [])]
   let leafNodeCount = 0
   while (stack.length) {
     const node = stack.pop()
@@ -163,6 +164,8 @@ const convertInteractive = (list): InnerInteractive => {
 }
 
 const hasMenuAuth = (flag: number): boolean => {
+  const user = useUserStoreWithOut()
+  if (user.limited) return user.role === 'DEVELOPER' && flag < 3
   let path = '/panel/index'
   if (flag === 1) {
     path = '/screen/index'

@@ -63,6 +63,8 @@ import java.util.function.Function;
 @Component
 @Transactional(rollbackFor = Exception.class)
 public class ExportCenterManage implements BaseExportApi {
+    @Autowired(required = false)
+    private io.dataease.resource.CommunityAccess community;
     @Resource
     private CoreExportTaskRepository coreExportTaskRepository;
     @Resource
@@ -325,6 +327,7 @@ public class ExportCenterManage implements BaseExportApi {
     public String generateDownloadUri(String id) {
         String safeTaskId = validateExportTaskId(id);
         CoreExportTask exportTask = getCurrentUserExportTask(safeTaskId);
+        if (community != null) community.requireDownload(exportTask);
         long createTime = System.currentTimeMillis();
         CoreExportDownloadTask coreExportDownloadTask = coreExportDownloadTaskRepository.findById(safeTaskId).orElse(null);
         if (coreExportDownloadTask != null) {
@@ -486,6 +489,7 @@ public class ExportCenterManage implements BaseExportApi {
         } catch (Exception e) {
             DEException.throwException(Translator.get("i18n_download_link_invalid"));
         }
+        if (community != null) community.requireDownload(exportTask);
         coreExportDownloadTaskRepository.deleteById(id);
         return exportTask;
     }

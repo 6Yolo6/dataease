@@ -5,7 +5,6 @@ import { useRequestStoreWithOut } from '@/store/modules/request'
 
 import { isLink } from '@/utils/utils'
 const { wsCache } = useCache()
-const userStore = useUserStoreWithOut()
 const requestStore = useRequestStoreWithOut()
 const refreshUrl = '/login/refresh'
 
@@ -73,6 +72,7 @@ export const configHandler = config => {
         refreshApi(Date.now())
           .then(res => {
             if (res?.data?.token) {
+              const userStore = useUserStoreWithOut()
               userStore.setToken(res.data.token)
               userStore.setExp(res.data.exp)
               userStore.setTime(Date.now())

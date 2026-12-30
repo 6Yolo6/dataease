@@ -15,6 +15,9 @@ import java.util.Objects;
 @Component
 public class RootFolderCreatePermissionManage {
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CommunityAccess community;
+
     // Compatibility facade: enterprise destination rules live in the permission provider.
     public void check(Long pid, BusiResourceEnum resourceType) {
         if (pid != null && pid < 0) {
@@ -25,6 +28,10 @@ public class RootFolderCreatePermissionManage {
             throw denied();
         }
         InteractiveAuthApi auth = CommonBeanFactory.getBean(InteractiveAuthApi.class);
+        if (auth == null && community != null) {
+            community.checkCreate(pid, resourceType);
+            return;
+        }
         if (auth == null) {
             // Only the actual single-user substitute mode may omit the permission service.
             if (Objects.equals(uid, 1L) && !V3UserUtil.getProxy().isProxy()

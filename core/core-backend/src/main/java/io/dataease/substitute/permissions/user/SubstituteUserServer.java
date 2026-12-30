@@ -1,68 +1,66 @@
 package io.dataease.substitute.permissions.user;
 
-
 import io.dataease.api.permissions.user.dto.LangSwitchRequest;
 import io.dataease.api.permissions.user.vo.CurIpVO;
 import io.dataease.api.permissions.user.vo.UserFormVO;
 import io.dataease.i18n.LanguageUtils;
-import jakarta.validation.Valid;
+import io.dataease.substitute.permissions.access.CeIdentity;
 import io.dataease.utils.CacheUtils;
 import io.dataease.utils.IPUtils;
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import static io.dataease.constant.CacheConstant.UserCacheConstant.USER_COMMUNITY_LANGUAGE;
 
-@Component
+@RequiredArgsConstructor
 @ConditionalOnMissingBean(name = "userServer")
 @RestController
 @RequestMapping("/user")
 public class SubstituteUserServer {
+    private final CeIdentity identity;
 
     @GetMapping("/info")
     public Map<String, Object> info() {
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", "1");
-        result.put("name", "管理员");
-        result.put("oid", "1");
-        result.put("language", "zh-CN");
-        Object langObj = CacheUtils.get(USER_COMMUNITY_LANGUAGE, "de");
-        if (ObjectUtils.isNotEmpty(langObj) && StringUtils.isNotBlank(langObj.toString())) {
-            result.put("language", langObj.toString());
-        }
-        return result;
+        var user = identity.current();
+        String language = Objects.toString(CacheUtils.get(USER_COMMUNITY_LANGUAGE, languageKey(user)), "zh-CN");
+        return Map.of("id", user.id(), "account", user.account(), "name", user.name(), "role", user.role(),
+                "oid", "1", "language", language);
     }
 
     @GetMapping("/personInfo")
     public UserFormVO personInfo() {
-        UserFormVO userFormVO = new UserFormVO();
-        userFormVO.setId(1L);
-        userFormVO.setAccount("admin");
-        userFormVO.setName("管理员");
-        userFormVO.setIp(IPUtils.get());
-        // 当前模式为无XPack
-        userFormVO.setModel("lose");
-        return userFormVO;
+        var user = identity.current();
+        UserFormVO form = new UserFormVO();
+        form.setId(Long.valueOf(user.id()));
+        form.setAccount(user.account());
+        form.setName(user.name());
+        form.setIp(IPUtils.get());
+        form.setModel("lose");
+        return form;
     }
 
     @GetMapping("/ipInfo")
     public CurIpVO ipInfo() {
-        CurIpVO curIpVO = new CurIpVO();
-        curIpVO.setAccount("admin");
-        curIpVO.setName("管理员");
-        curIpVO.setIp(IPUtils.get());
-        return curIpVO;
+        var user = identity.current();
+        CurIpVO ip = new CurIpVO();
+        ip.setAccount(user.account());
+        ip.setName(user.name());
+        ip.setIp(IPUtils.get());
+        return ip;
     }
 
     @PostMapping("/switchLanguage")
     public void switchLanguage(@Valid @RequestBody LangSwitchRequest request) {
         String lang = LanguageUtils.requireSupported(request == null ? null : request.getLang());
-        CacheUtils.put(USER_COMMUNITY_LANGUAGE, "de", lang);
+        CacheUtils.put(USER_COMMUNITY_LANGUAGE, languageKey(identity.current()), lang);
+    }
+
+    private String languageKey(CeIdentity.User user) {
+        return "1".equals(user.id()) ? "de" : "de-" + user.id();
     }
 }

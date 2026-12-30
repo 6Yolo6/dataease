@@ -1,7 +1,9 @@
 import router from './router'
+import { communityMenus, homeFor } from './router/community'
+import { getResources } from '@/api/ce'
 import { useUserStoreWithOut } from '@/store/modules/user'
 import { useAppStoreWithOut } from '@/store/modules/app'
-import type { RouteRecordRaw } from 'vue-router_2'
+import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router_2'
 import { getCachedDefaultSettings } from '@/api/common'
 import { useNProgress } from '@/hooks/web/useNProgress'
 import { usePermissionStoreWithOut, pathValid, getFirstAuthMenu } from '@/store/modules/permission'
@@ -33,6 +35,26 @@ const embeddedWindowWhiteList = [
   '/dataset-embedded-form'
 ]
 const embeddedRouteWhiteList = ['/dataset-embedded', '/dataset-form', '/dataset-embedded-form']
+const allowCommunityRoute = async (to: RouteLocationNormalized) => {
+  userStore.boardId = ''
+  userStore.boardActions = []
+  const developer = userStore.role === 'DEVELOPER'
+  if (to.path === '/boards/index' || to.path === '/401') return true
+  if (to.path === '/pages/index') return developer
+  const editing = ['/dvCanvas', '/dashboard'].includes(to.path)
+  if (editing && developer && to.query.opt === 'create') return true
+  if (!editing && to.path !== '/preview') return false
+  const design = editing || to.query.editPreview === 'true'
+  if (design && !developer) return false
+  const id = to.path === '/dashboard' ? to.query.resourceId : to.query.dvId
+  const resources = await getResources(!design)
+  const board = resources.find(item => item.type !== 'dataset' && item.id === id)
+  if (!board || !board.actions.includes(design ? 'EDIT' : 'VIEW')) return false
+  userStore.boardId = board.id
+  userStore.boardActions = board.actions
+  return true
+}
+
 router.beforeEach(async (to, from, next) => {
   const appearanceStore = useAppearanceStoreWithOut()
   if (['/chart-view'].includes(to.path) || to.path.startsWith('/de-link/')) {
@@ -110,8 +132,18 @@ router.beforeEach(async (to, from, next) => {
     if (!userStore.getUid) {
       await userStore.setUser()
     }
-    if (to.path === '/login') {
-      next({ path: '/workbranch/index' })
+    const role = isDesktop || appStore.getXpackValid ? null : userStore.role
+    if (isDesktop || appStore.getXpackValid) userStore.role = null
+    if (
+      to.path === '/login' ||
+      (role &&
+        to.path === '/workbranch/index' &&
+        (!from.name || from.path === '/login' || userStore.limited))
+    ) {
+      next({ path: homeFor(role), replace: true })
+    } else if (userStore.limited && !(await allowCommunityRoute(to))) {
+      ElMessage.warning('该页面未发布或当前账号没有访问权限')
+      next({ path: homeFor(role), replace: true })
     } else {
       permissionStore.setCurrentPath(to.path)
       if (permissionStore.getIsAddRouters) {
@@ -145,7 +177,8 @@ router.beforeEach(async (to, from, next) => {
         next()
         return
       }
-      let roleRouters = (await getRoleRouters()) || []
+      const original = userStore.limited ? [] : (await getRoleRouters()) || []
+      let roleRouters = communityMenus(role, original)
       if (isDesktop) {
         roleRouters = roleRouters.filter(item => item.name !== 'system')
       }
@@ -157,12 +190,12 @@ router.beforeEach(async (to, from, next) => {
         router.addRoute(route as unknown as RouteRecordRaw) // 动态添加可访问路由表
       })
 
-      const redirectPath = from.query.redirect || to.path
+      const redirectPath = role ? to.path : from.query.redirect || to.path
       const redirect = decodeURIComponent(redirectPath as string)
       const nextData = to.path === redirect ? { ...to, replace: true } : { path: redirect }
 
       permissionStore.setIsAddRouters(true)
-      await interactiveStore.initInteractive(true)
+      if (role !== 'VIEWER') await interactiveStore.initInteractive(!userStore.limited)
 
       if (!pathValid(to.path) && to.path !== '/404' && !to.path.startsWith('/de-link')) {
         if (to.path.startsWith('/sys-setting')) {

@@ -43,6 +43,9 @@ public class PermissionManage {
     private static final Pattern COPIED_FIELD_REFERENCE = Pattern.compile("^\\[(-?\\d+)]$");
 
     @Autowired(required = false)
+    private io.dataease.resource.CommunityAccess community;
+
+    @Autowired(required = false)
     private RowPermissionsApi rowPermissionsApi;
 
     @Autowired(required = false)
@@ -231,7 +234,8 @@ public class PermissionManage {
         List<DataSetRowPermissionsTreeDTO> datasetRowPermissions = new ArrayList<>();
         userId = userId != null ? userId : V3UserUtil.getUid();
 
-        if (V3UserUtil.isSysAdmin(userId)) {
+        // Standalone CE checks the published component or dataset before the query, without an enterprise row provider.
+        if (V3UserUtil.isSysAdmin(userId) || community != null && getRowPermissionsApi() == null) {
             return datasetRowPermissions;
         }
         UserFormVO userEntity = getRowPermissionsApi().getUserById(userId);

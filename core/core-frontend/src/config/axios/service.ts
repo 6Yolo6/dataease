@@ -13,6 +13,7 @@ import qs from 'qs'
 import { usePermissionStoreWithOut } from '@/store/modules/permission'
 import { useEmbedded } from '@/store/modules/embedded'
 import { useLinkStoreWithOut } from '@/store/modules/link'
+import { useUserStoreWithOut } from '@/store/modules/user'
 import { config } from './config'
 import { configHandler } from './refresh'
 import { isMobile, getLocale, isLink } from '@/utils/utils'
@@ -151,6 +152,8 @@ service.interceptors.request.use(
     }
     // A coordinated capability declaration; old external consumers send no header.
     config.headers.set('X-DE-Error-Contract', '2')
+    const boardId = useUserStoreWithOut().boardId
+    if (boardId && !linkStore.getLinkToken) config.headers.set('X-CE-Board', boardId)
     config.headers.set(
       'X-DE-Request-ID',
       Array.from(crypto.getRandomValues(new Uint8Array(16)), value =>

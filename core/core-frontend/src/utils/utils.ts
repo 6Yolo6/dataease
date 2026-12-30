@@ -1,4 +1,5 @@
 import { useLinkStoreWithOut } from '@/store/modules/link'
+import { useUserStoreWithOut } from '@/store/modules/user'
 import { BusiTreeNode } from '@/models/tree/TreeNode'
 import { useCache } from '@/hooks/web/useCache'
 import { loadScript } from '@/utils/RemoteJs'
@@ -269,10 +270,17 @@ export const isNull = arg => {
 
 export const shareAllows = (permission: number) => {
   const link = useLinkStoreWithOut()
+  const user = useUserStoreWithOut()
+  if (!link.getLinkToken && user.limited) {
+    return permission !== 1 && user.boardActions.includes('EXPORT')
+  }
   return !link.getLinkToken || (link.visitorPermissions & permission) === permission
 }
 
 export const exportPermission = (weight, ext) => {
+  if (useUserStoreWithOut().limited && !useLinkStoreWithOut().getLinkToken) {
+    return shareAllows(2) ? [1, 1, 0] : [0, 0, 0]
+  }
   const result = originalExportPermission(weight, ext)
   return [
     shareAllows(4) ? result[0] : 0,

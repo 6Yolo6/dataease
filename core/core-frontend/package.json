@@ -51,7 +51,7 @@
     "@univerjs/watermark": "1.5.0",
     "cron-validate": "^1.4.5",
     "@antv/g-svg": "^2.1.1",
-    "@antv/g2": "^5.4.8",
+    "@antv/g2": "5.4.8",
     "@antv/l7": "2.23.1",
     "@antv/l7plot": "0.5.11",
     "@antv/s2": "^2.5.0",
